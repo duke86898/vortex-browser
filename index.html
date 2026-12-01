@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Vortex</title>
+    <style>
+      :root { --accent: #fa1e4e; }
+      html, body { margin: 0; height: 100%; background: #121212; color: #eee; font-family: -apple-system, sans-serif; }
+      body { display: flex; flex-direction: column; }
+      #bar { display: flex; gap: 6px; padding: 8px; background: #1b1b1f; align-items: center; border-bottom: 2px solid var(--accent); }
+      button { padding: 6px 12px; border: none; border-radius: 6px; background: #2c2c33; color: #fff; font-size: 13px; cursor: pointer; }
+      button:hover { background: #3a3a44; }
+      button:disabled { opacity: 0.4; cursor: default; }
+      button.accent { background: var(--accent); font-weight: 700; }
+      button.outline { background: transparent; border: 1px solid var(--accent); font-weight: 700; }
+      body.glow button.accent, body.glow button.outline, body.glow .chip { box-shadow: 0 0 8px var(--accent); }
+      #go { display: flex; flex: 1; gap: 6px; }
+      #url { flex: 1; padding: 7px 10px; border: 1px solid #333; border-radius: 6px; font-size: 13px; background: #0d0d10; color: #fff; min-width: 120px; }
+      #star.on { color: var(--accent); }
+      .chip { font-size: 12px; padding: 4px 8px; border: 1px solid var(--accent); border-radius: 12px; white-space: nowrap; }
+      .chip.over { background: var(--accent); }
+      #main { flex: 1; display: flex; min-height: 0; }
+      webview { flex: 1; }
+      aside { display: none; flex-direction: column; gap: 8px; width: 270px; padding: 12px; background: #18181c; overflow-y: auto; }
+      aside.open { display: flex; }
+      #sidebar { border-right: 1px solid #2a2a30; }
+      #mods, #ai, #bookmarks { border-left: 1px solid #2a2a30; }
+      #ai { width: 330px; }
+      #bookmarks { width: 300px; }
+      h2 { margin: 0 0 6px; color: var(--accent); letter-spacing: 2px; font-size: 18px; }
+      h3 { margin: 12px 0 2px; font-size: 12px; text-transform: uppercase; color: #aaa; letter-spacing: 1px; }
+      .row { display: flex; justify-content: space-between; align-items: center; font-weight: 600; margin-top: 6px; gap: 8px; }
+      input[type=checkbox], input[type=range] { accent-color: var(--accent); }
+      input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; }
+      select, aside input[type=text], aside input[type=password], textarea { padding: 6px; border-radius: 6px; border: 1px solid #333; background: #0d0d10; color: #fff; font-family: inherit; font-size: 13px; }
+      .hint { margin: 0; font-size: 12px; color: #999; }
+      .meter { height: 8px; background: #2c2c33; border-radius: 4px; overflow: hidden; }
+      #ramFill { height: 100%; width: 0; background: var(--accent); transition: width 0.5s; }
+      #swatches, #presets { display: flex; gap: 8px; flex-wrap: wrap; }
+      .swatch { width: 26px; height: 26px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
+      .swatch.on { border-color: #fff; }
+      #presets button { font-size: 12px; padding: 5px 8px; }
+      #links a { display: block; padding: 6px 8px; margin-bottom: 4px; background: #2c2c33; border-radius: 6px; color: #fff; text-decoration: none; font-size: 13px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #notes { height: 200px; resize: vertical; padding: 8px; }
+      .modrow { display: flex; align-items: center; gap: 8px; padding: 6px; background: #222228; border-radius: 6px; font-size: 13px; }
+      .modrow span { flex: 1; }
+      .modrow .dot { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 12px; }
+      .modrow button { padding: 2px 8px; }
+      #aiTabs { display: flex; gap: 6px; }
+      #aiTabs button { flex: 1; }
+      #aiTabs button.on { background: var(--accent); }
+      #aiMsgs { flex: 1; min-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+      .msg { padding: 8px 10px; border-radius: 10px; font-size: 13px; line-height: 1.4; white-space: pre-wrap; max-width: 90%; }
+      .msg.user { align-self: flex-end; background: var(--accent); }
+      .msg.bot { align-self: flex-start; background: #2c2c33; }
+      #aiForm { display: flex; gap: 6px; }
+      #aiInput { flex: 1; height: 54px; resize: none; }
+      details { font-size: 12px; color: #aaa; }
+      details input { width: 100%; box-sizing: border-box; margin-top: 4px; }
+
+      #bookmarks input, #bookmarks select { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+      #bmList { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+      .bm-folder { background: #222228; border-radius: 8px; padding: 8px; }
+      .bm-folder-h { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; }
+      .bm-folder-h .bm-toggle { flex: 1; background: none; border: none; color: #fff; text-align: left; padding: 4px 0; cursor: pointer; font-weight: 700; }
+      .bm-item { display: flex; align-items: center; gap: 4px; padding: 4px 0; font-size: 13px; }
+      .bm-item .bm-open { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; background: none; border: none; color: #fff; padding: 4px; cursor: pointer; }
+      .bm-item .bm-open:hover { color: var(--accent); }
+      .bm-item input.bm-edit { flex: 1; margin: 0; }
+      .bm-item select { width: auto; max-width: 90px; margin: 0; padding: 3px; font-size: 11px; }
+      .bm-item button, .bm-folder-h button.icon { padding: 2px 7px; font-size: 12px; }
+      #bmEmpty { color: #999; font-size: 12px; }
+      #acctWrap { position: relative; flex-shrink: 0; }
+      #acctBtn.on { border: 1px solid var(--accent); }
+      #acctMenu { display: none; position: absolute; right: 0; top: calc(100% + 6px); min-width: 220px; background: #18181c; border: 1px solid #2a2a30; border-radius: 8px; padding: 10px; z-index: 80; flex-direction: column; gap: 8px; }
+      #acctMenu.open { display: flex; }
+      #acctEmail { font-size: 12px; color: #ccc; word-break: break-all; }
+      #authOverlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 2000; align-items: center; justify-content: center; }
+      #authOverlay.open { display: flex; }
+      #authCard { position: relative; width: 400px; height: 540px; background: #18181c; border-radius: 12px; box-shadow: 0 8px 40px rgba(0,0,0,0.5); overflow: hidden; }
+      #authCard iframe { width: 100%; height: 100%; border: none; background: #121212; }
+      #authClose { position: absolute; top: 8px; right: 8px; z-index: 1; }
+      #fx { position: fixed; inset: 0; pointer-events: none; z-index: 999; display: none;
+            background: repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0 1px, transparent 1px 3px); }
+      #fx.on { display: block; }
+    </style>
+    <style id="aiStyle"></style>
+  </head>
+  <body>
+    <div id="bar">
+      <button id="sideBtn" title="Sidebar">&#9776;</button>
+      <button id="back" disabled>&#9664;</button>
+      <button id="fwd" disabled>&#9654;</button>
+      <button id="reload">&#8635;</button>
+      <button id="home">Home</button>
+      <form id="go">
+        <input id="url" placeholder="Search or type a website">
+        <button type="submit">Go</button>
+      </form>
+      <button id="star" title="Add this page to favorites">&#9733;</button>
+      <button id="bookmarksBtn" title="Bookmarks">🔖 Bookmarks</button>
+      <button id="pip" title="Pop out the video on this page">Pop-out</button>
+      <span id="ramChip" class="chip">RAM -- MB</span>
+      <span id="adChip" class="chip">Ads 0</span>
+      <div id="acctWrap">
+        <button id="acctBtn" title="Account">👤</button>
+        <div id="acctMenu">
+          <div id="acctEmail"></div>
+          <button id="acctLogout">Log out</button>
+        </div>
+      </div>
+      <button id="aiBtn" class="outline">AI</button>
+      <button id="modsBtn" class="accent">MODS</button>
+    </div>
+
+    <div id="main">
+      <aside id="sidebar">
+        <h3>Favorites</h3>
+        <div id="links"></div>
+        <p class="hint">Right-click a favorite to remove it.</p>
+        <h3>Notes</h3>
+        <textarea id="notes" placeholder="Type notes here. They save automatically."></textarea>
+      </aside>
+
+      <webview id="view"></webview>
+
+      <aside id="mods">
+        <h2>VORTEX MODS</h2>
+
+        <label class="row"><span>Ad Blocker</span><input type="checkbox" id="adToggle"></label>
+        <p class="hint">Stops common ad and tracker sites. Blocked so far: <b id="adCount">0</b></p>
+
+        <label class="row"><span>RAM Limiter</span><input type="checkbox" id="ramToggle"></label>
+        <input type="range" id="ramLimit" min="256" max="4096" step="128">
+        <p class="hint">Limit <b id="ramLimitVal"></b> MB, using <b id="ramUse">--</b> MB. Over the limit, Vortex warns you and clears its cache.</p>
+        <div class="meter"><div id="ramFill"></div></div>
+        <button id="freeBtn">Free up memory now</button>
+
+        <label class="row"><span>Sidebar</span><input type="checkbox" id="sideToggle"></label>
+
+        <h3>Theme presets</h3>
+        <div id="presets"></div>
+
+        <h3>Accent color</h3>
+        <div id="swatches"></div>
+
+        <h3>Wallpaper</h3>
+        <select id="wallSel"></select>
+        <input type="text" id="customWall" placeholder="Image web address for a custom wallpaper">
+
+        <h3>Keyboard sounds</h3>
+        <select id="soundSel">
+          <option value="off">Off</option>
+          <option value="mechanical">Mechanical</option>
+          <option value="typewriter">Typewriter</option>
+          <option value="bubble">Bubble pop</option>
+        </select>
+        <input type="range" id="volume" min="0" max="100">
+
+        <h3>Effects</h3>
+        <label class="row"><span>Neon glow</span><input type="checkbox" id="glowToggle"></label>
+        <label class="row"><span>Retro scanlines</span><input type="checkbox" id="scanToggle"></label>
+
+        <h3>AI mods</h3>
+        <div id="aiModList"></div>
+        <p class="hint">Open the AI panel and pick "Make a mod" to create new ones.</p>
+      </aside>
+
+      <aside id="ai">
+        <h2>VORTEX AI</h2>
+        <div id="aiTabs">
+          <button id="tabChat" class="on">Chat</button>
+          <button id="tabMod">Make a mod</button>
+        </div>
+        <div id="aiMsgs"></div>
+        <form id="aiForm">
+          <textarea id="aiInput" placeholder="Ask me anything"></textarea>
+          <button type="submit" class="accent">Send</button>
+        </form>
+        <details>
+          <summary>Use your own API key (optional)</summary>
+          <p class="hint">Without a key, Vortex uses a free AI service. The key is saved only on this Mac.</p>
+          <input type="password" id="apiKey" placeholder="API key">
+          <input type="text" id="apiUrl" placeholder="https://api.openai.com/v1/chat/completions">
+          <input type="text" id="apiModel" placeholder="Model, like gpt-4o-mini">
+          <button id="saveKey" style="margin-top:6px">Save</button>
+        </details>
+      </aside>
+
+      <aside id="bookmarks">
+        <h2>BOOKMARKS</h2>
+        <input type="text" id="bmSearch" placeholder="Search bookmarks">
+        <button id="bmThisPage" class="accent">Bookmark this page</button>
+        <h3>New bookmark</h3>
+        <input type="text" id="bmName" placeholder="Name">
+        <input type="text" id="bmUrl" placeholder="URL">
+        <select id="bmFolder"></select>
+        <button id="bmAdd">Add bookmark</button>
+        <p class="hint" id="bmHint"></p>
+        <h3>Folders</h3>
+        <div class="row">
+          <input type="text" id="bmNewFolder" placeholder="New folder name">
+          <button id="bmAddFolder">Add</button>
+        </div>
+        <select id="bmFilter"></select>
+        <div id="bmList"></div>
+      </aside>
+    </div>
+    <div id="fx"></div>
+    <div id="authOverlay">
+      <div id="authCard">
+        <button id="authClose" title="Close">✕</button>
+        <iframe id="authFrame" src="about:blank" title="Vortex account"></iframe>
+      </div>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id)
+      const view = $('view')
+      const homeUrl = new URL('home.html', location.href).href
+
+      // ---------- Saved data ----------
+      const defaults = { adBlock: true, ramOn: false, ramLimit: 1024, sidebar: false, accent: '#fa1e4e', wallpaper: 'neon',
+                         customWall: '', sound: 'mechanical', volume: 40, glow: true, scanlines: false }
+      const settings = Object.assign({}, defaults, JSON.parse(localStorage.getItem('vortex-settings') || '{}'))
+      const save = () => localStorage.setItem('vortex-settings', JSON.stringify(settings))
+      let favs = JSON.parse(localStorage.getItem('vortex-favs') || localStorage.getItem('vortex-links') || '["youtube.com","twitch.tv","reddit.com","discord.com"]')
+      const saveFavs = () => localStorage.setItem('vortex-favs', JSON.stringify(favs))
+      let aiMods = JSON.parse(localStorage.getItem('vortex-ai-mods') || '[]')
+      const saveMods = () => localStorage.setItem('vortex-ai-mods', JSON.stringify(aiMods))
+      function loadBookmarks() {
+        try {
+          const raw = JSON.parse(localStorage.getItem('vortex-bookmarks') || 'null')
+          if (raw && Array.isArray(raw.folders) && Array.isArray(raw.items)) {
+            if (!raw.folders.length) raw.folders.push({ id: 'general', name: 'General' })
+            return raw
+          }
+        } catch {}
+        return { folders: [{ id: 'general', name: 'General' }], items: [] }
+      }
+      let bmData = loadBookmarks()
+      const saveBookmarks = () => localStorage.setItem('vortex-bookmarks', JSON.stringify(bmData))
+      const collapsedFolders = new Set()
+      let bmEditId = null
+
+
+      const WALLPAPERS = {
+        neon:   { name: 'Neon Grid', css: 'linear-gradient(transparent 96%, rgba(250,30,78,0.45) 96%) 0 0/40px 40px, linear-gradient(90deg, transparent 96%, rgba(250,30,78,0.45) 96%) 0 0/40px 40px, radial-gradient(circle at 50% 120%, #3a0018, #0b0b10 70%)' },
+        synth:  { name: 'Synthwave Sunset', css: 'linear-gradient(180deg, #1a0033 0%, #4b0f6b 45%, #ff2e88 75%, #ffb347 100%)' },
+        space:  { name: 'Deep Space', css: 'radial-gradient(rgba(255,255,255,0.8) 1px, transparent 1px) 0 0/50px 50px, radial-gradient(rgba(255,255,255,0.5) 1px, transparent 1px) 25px 25px/70px 70px, radial-gradient(ellipse at top, #1b2a4a, #05060a)' },
+        matrix: { name: 'Matrix Rain', css: 'repeating-linear-gradient(90deg, rgba(57,255,20,0.09) 0 2px, transparent 2px 18px), linear-gradient(#000, #021a02)' },
+        lava:   { name: 'Lava Flow', css: 'radial-gradient(circle at 20% 30%, #ff4d00 0, transparent 40%), radial-gradient(circle at 80% 70%, #ff0055 0, transparent 45%), #1a0505' },
+        plain:  { name: 'Plain Dark', css: '#121212' }
+      }
+      const PRESETS = [
+        { name: 'GX Red', accent: '#fa1e4e', wallpaper: 'neon' },
+        { name: 'Cyber Cyan', accent: '#00e5ff', wallpaper: 'space' },
+        { name: 'Toxic Green', accent: '#39ff14', wallpaper: 'matrix' },
+        { name: 'Purple Haze', accent: '#b026ff', wallpaper: 'synth' },
+        { name: 'Ember', accent: '#ff9500', wallpaper: 'lava' }
+      ]
+      const COLORS = ['#fa1e4e', '#00e5ff', '#39ff14', '#b026ff', '#ff9500', '#ff4fd8', '#ffe600']
+
+      function wallpaperCss() {
+        const w = settings.wallpaper
+        if (w === 'custom' && settings.customWall) return 'url("' + settings.customWall.replace(/["\\)]/g, '') + '") center/cover no-repeat, #121212'
+        if (w.startsWith('ai:')) { const m = aiMods.find(m => 'ai:' + m.id === w); if (m) return m.wallpaper }
+        return (WALLPAPERS[w] || WALLPAPERS.neon).css
+      }
+      const activeModCss = () => aiMods.filter(m => m.on).map(m => m.css).join('\n')
+
+      // ---------- Look and feel ----------
+      function refreshHome() {
+        let current = ''
+        try { current = view.getURL() } catch { return }
+        if (!current.startsWith(homeUrl)) return
+        const state = { accent: settings.accent, wallpaper: wallpaperCss(), favs, css: activeModCss(), glow: settings.glow }
+        view.executeJavaScript('window.applyVortex && window.applyVortex(' + JSON.stringify(state) + ')').catch(() => {})
+      }
+      function applyLook() {
+        document.documentElement.style.setProperty('--accent', settings.accent)
+        $('aiStyle').textContent = activeModCss()
+        document.body.classList.toggle('glow', settings.glow)
+        $('fx').classList.toggle('on', settings.scanlines)
+        document.querySelectorAll('.swatch').forEach(s => s.classList.toggle('on', s.dataset.c === settings.accent))
+        drawWallpaperList()
+        drawLinks()
+        drawAiMods()
+        refreshHome()
+      }
+
+      // ---------- Browsing ----------
+      view.src = homeUrl
+      function go(text) {
+        text = String(text).trim()
+        if (!text) return
+        if (!/^https?:\/\//.test(text)) {
+          text = (text.includes('.') && !text.includes(' ')) ? 'https://' + text : 'https://www.google.com/search?q=' + encodeURIComponent(text)
+        }
+        view.loadURL(text)
+      }
+      function updateBar(e) {
+        const isHome = e.url.startsWith(homeUrl)
+        $('url').value = isHome ? '' : e.url
+        $('back').disabled = !view.canGoBack()
+        $('fwd').disabled = !view.canGoForward()
+        $('star').classList.toggle('on', !isHome && favs.includes(e.url))
+      }
+      view.addEventListener('did-navigate', updateBar)
+      view.addEventListener('did-navigate-in-page', updateBar)
+      view.addEventListener('dom-ready', refreshHome)
+      $('go').addEventListener('submit', (e) => { e.preventDefault(); go($('url').value) })
+      $('back').onclick = () => { if (view.canGoBack()) view.goBack() }
+      $('fwd').onclick = () => { if (view.canGoForward()) view.goForward() }
+      $('reload').onclick = () => view.reload()
+      $('home').onclick = () => view.loadURL(homeUrl)
+
+      // Favorites star
+      $('star').onclick = () => {
+        const u = view.getURL()
+        if (u.startsWith(homeUrl)) return
+        if (favs.includes(u)) favs = favs.filter(f => f !== u)
+        else favs.push(u)
+        saveFavs()
+        $('star').classList.toggle('on', favs.includes(u))
+        drawLinks()
+      }
+
+      // ---------- Panels ----------
+      function openPanel(id) {
+        ['mods', 'ai', 'bookmarks'].forEach(p => $(p).classList.toggle('open', p === id && !$(p).classList.contains('open')))
+      }
+      $('modsBtn').onclick = () => openPanel('mods')
+      $('aiBtn').onclick = () => { openPanel('ai'); $('aiInput').focus() }
+      $('bookmarksBtn').onclick = () => { openPanel('bookmarks'); fillBmForm(); drawBookmarks() }
+
+      // ---------- Bookmarks ----------
+      function bmId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }
+      function currentPage() {
+        try {
+          const url = view.getURL()
+          if (!url || url.startsWith(homeUrl)) return null
+          return { url, name: view.getTitle() || url }
+        } catch { return null }
+      }
+      function fillBmForm() {
+        const page = currentPage()
+        $('bmName').value = page ? page.name : ''
+        $('bmUrl').value = page ? page.url : ''
+        $('bmHint').textContent = ''
+      }
+      function normalizeBmUrl(text) {
+        text = String(text || '').trim()
+        if (!text) return ''
+        if (/^https?:\/\//.test(text)) return text
+        if (text.includes('.') && !text.includes(' ')) return 'https://' + text
+        return text
+      }
+      function folderById(id) { return bmData.folders.find(f => f.id === id) }
+      function fillFolderSelects() {
+        const opts = bmData.folders.map(f => '<option value="' + f.id + '">' + escapeHtml(f.name) + '</option>').join('')
+        const prev = $('bmFolder').value
+        const filterPrev = $('bmFilter').value
+        $('bmFolder').innerHTML = opts || '<option value="general">General</option>'
+        if (folderById(prev)) $('bmFolder').value = prev
+        $('bmFilter').innerHTML = '<option value="all">All folders</option>' + opts
+        if (filterPrev === 'all' || folderById(filterPrev)) $('bmFilter').value = filterPrev || 'all'
+      }
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+      }
+      function addBookmark(name, url, folderId) {
+        name = String(name || '').trim()
+        url = normalizeBmUrl(url)
+        if (!name) name = url
+        if (!url) { $('bmHint').textContent = 'Enter a name and URL, or open a page first.'; return false }
+        if (!folderById(folderId)) folderId = bmData.folders[0].id
+        if (bmData.items.some(b => b.url === url && b.folderId === folderId)) {
+          $('bmHint').textContent = 'That page is already in this folder.'
+          return false
+        }
+        bmData.items.push({ id: bmId(), name, url, folderId })
+        saveBookmarks()
+        $('bmHint').textContent = 'Saved to ' + folderById(folderId).name + '.'
+        drawBookmarks()
+        return true
+      }
+      $('bmThisPage').onclick = () => {
+        const page = currentPage()
+        if (!page) { $('bmHint').textContent = 'Open a website first, then bookmark it.'; return }
+        addBookmark(page.name, page.url, $('bmFolder').value)
+      }
+      $('bmAdd').onclick = () => addBookmark($('bmName').value, $('bmUrl').value, $('bmFolder').value)
+      $('bmAddFolder').onclick = () => {
+        const name = $('bmNewFolder').value.trim()
+        if (!name) return
+        if (bmData.folders.some(f => f.name.toLowerCase() === name.toLowerCase())) { $('bmHint').textContent = 'A folder with that name already exists.'; return }
+        bmData.folders.push({ id: bmId(), name })
+        $('bmNewFolder').value = ''
+        saveBookmarks()
+        drawBookmarks()
+      }
+      $('bmNewFolder').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('bmAddFolder').click() })
+      $('bmSearch').oninput = () => drawBookmarks()
+      $('bmFilter').onchange = () => drawBookmarks()
+      function drawBookmarks() {
+        fillFolderSelects()
+        const q = $('bmSearch').value.trim().toLowerCase()
+        const filter = $('bmFilter').value || 'all'
+        const box = $('bmList')
+        box.innerHTML = ''
+        let shown = 0
+        bmData.folders.forEach(folder => {
+          if (filter !== 'all' && folder.id !== filter) return
+          const items = bmData.items.filter(b => b.folderId === folder.id && (!q || b.name.toLowerCase().includes(q) || b.url.toLowerCase().includes(q)))
+          if (q && !items.length && !folder.name.toLowerCase().includes(q)) return
+          const wrap = document.createElement('div')
+          wrap.className = 'bm-folder'
+          const head = document.createElement('div')
+          head.className = 'bm-folder-h'
+          const toggle = document.createElement('button')
+          toggle.type = 'button'
+          toggle.className = 'bm-toggle'
+          const collapsed = !q && collapsedFolders.has(folder.id)
+          toggle.textContent = (collapsed ? '▶ ' : '▼ ') + folder.name + ' (' + items.length + ')'
+          toggle.onclick = () => {
+            if (collapsedFolders.has(folder.id)) collapsedFolders.delete(folder.id)
+            else collapsedFolders.add(folder.id)
+            drawBookmarks()
+          }
+          const rename = document.createElement('button')
+          rename.type = 'button'
+          rename.className = 'icon'
+          rename.textContent = 'Edit'
+          rename.title = 'Rename folder'
+          rename.onclick = (e) => {
+            e.stopPropagation()
+            const next = prompt('Folder name', folder.name)
+            if (next && next.trim()) { folder.name = next.trim(); saveBookmarks(); drawBookmarks() }
+          }
+          const delF = document.createElement('button')
+          delF.type = 'button'
+          delF.className = 'icon'
+          delF.textContent = '\u2715'
+          delF.title = 'Delete folder'
+          delF.onclick = (e) => {
+            e.stopPropagation()
+            if (bmData.items.some(b => b.folderId === folder.id)) { $('bmHint').textContent = 'Move or delete the bookmarks in this folder first.'; return }
+            if (bmData.folders.length === 1) { $('bmHint').textContent = 'Keep at least one folder.'; return }
+            bmData.folders = bmData.folders.filter(f => f.id !== folder.id)
+            saveBookmarks()
+            drawBookmarks()
+          }
+          head.append(toggle, rename, delF)
+          wrap.appendChild(head)
+          if (!collapsed) {
+            if (!items.length) {
+              const empty = document.createElement('p')
+              empty.className = 'hint'
+              empty.textContent = 'No bookmarks in this folder.'
+              wrap.appendChild(empty)
+            }
+            items.forEach(b => {
+              const row = document.createElement('div')
+              row.className = 'bm-item'
+              if (bmEditId === b.id) {
+                const input = document.createElement('input')
+                input.type = 'text'
+                input.className = 'bm-edit'
+                input.value = b.name
+                const saveName = () => {
+                  const name = input.value.trim()
+                  if (name) b.name = name
+                  bmEditId = null
+                  saveBookmarks()
+                  drawBookmarks()
+                }
+                input.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); if (e.key === 'Escape') { bmEditId = null; drawBookmarks() } })
+                input.addEventListener('blur', saveName)
+                row.appendChild(input)
+                setTimeout(() => input.focus(), 0)
+              } else {
+                const open = document.createElement('button')
+                open.type = 'button'
+                open.className = 'bm-open'
+                open.textContent = b.name
+                open.title = b.url
+                open.onclick = () => go(b.url)
+                row.appendChild(open)
+              }
+              const move = document.createElement('select')
+              move.title = 'Move to folder'
+              bmData.folders.forEach(f => {
+                const o = document.createElement('option')
+                o.value = f.id
+                o.textContent = f.name
+                if (f.id === b.folderId) o.selected = true
+                move.appendChild(o)
+              })
+              move.onchange = () => {
+                if (folderById(move.value)) { b.folderId = move.value; saveBookmarks(); drawBookmarks() }
+              }
+              const edit = document.createElement('button')
+              edit.type = 'button'
+              edit.textContent = 'Edit'
+              edit.title = 'Rename bookmark'
+              edit.onclick = () => { bmEditId = b.id; drawBookmarks() }
+              const del = document.createElement('button')
+              del.type = 'button'
+              del.textContent = '\u2715'
+              del.title = 'Delete bookmark'
+              del.onclick = () => { bmData.items = bmData.items.filter(x => x.id !== b.id); saveBookmarks(); drawBookmarks() }
+              row.append(move, edit, del)
+              wrap.appendChild(row)
+              shown++
+            })
+          }
+          box.appendChild(wrap)
+        })
+        if (!box.childNodes.length) {
+          const empty = document.createElement('p')
+          empty.id = 'bmEmpty'
+          empty.textContent = q ? 'No bookmarks match your search.' : 'No bookmarks yet. Add the page you are on, or a name and URL.'
+          box.appendChild(empty)
+        }
+      }
+      drawBookmarks()
+
+      // ---------- Account ----------
+      let currentUser = null
+      function closeAuthOverlay() { $('authOverlay').classList.remove('open'); $('authFrame').src = 'about:blank' }
+      function openAuthOverlay() {
+        $('acctMenu').classList.remove('open')
+        const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#fa1e4e'
+        $('authFrame').src = 'signup.html?accent=' + encodeURIComponent(accent)
+        $('authOverlay').classList.add('open')
+      }
+      async function refreshAccount() {
+        try {
+          const res = await window.vortex.auth.current()
+          currentUser = res && res.user
+        } catch { currentUser = null }
+        $('acctBtn').classList.toggle('on', !!currentUser)
+        $('acctBtn').title = currentUser ? currentUser.email : 'Account'
+        $('acctEmail').textContent = currentUser ? currentUser.email : ''
+        if (!currentUser) $('acctMenu').classList.remove('open')
+      }
+      $('acctBtn').onclick = (e) => {
+        e.stopPropagation()
+        if (currentUser) $('acctMenu').classList.toggle('open')
+        else openAuthOverlay()
+      }
+      $('acctLogout').onclick = async () => { await window.vortex.auth.logout(); await refreshAccount() }
+      $('authClose').onclick = closeAuthOverlay
+      $('authOverlay').addEventListener('click', (e) => { if (e.target === $('authOverlay')) closeAuthOverlay() })
+      window.addEventListener('message', async (e) => {
+        if (!e.data) return
+        if (e.data.type === 'vortex-auth' && e.data.action === 'ok') {
+          await refreshAccount()
+          setTimeout(closeAuthOverlay, 400)
+          return
+        }
+        if (e.data.type === 'vortex-auth-call') {
+          const frame = $('authFrame').contentWindow
+          if (e.source !== frame) return
+          const { id, method, payload } = e.data
+          let result
+          try {
+            if (method === 'signup') result = await window.vortex.auth.signup(payload.email, payload.password, payload.confirm)
+            else if (method === 'login') result = await window.vortex.auth.login(payload.email, payload.password)
+            else if (method === 'logout') result = await window.vortex.auth.logout()
+            else if (method === 'current') result = await window.vortex.auth.current()
+            else result = { ok: false, error: 'Unknown auth method.' }
+          } catch (err) {
+            result = { ok: false, error: String(err.message || err) }
+          }
+          frame.postMessage({ type: 'vortex-auth-result', id, result }, '*')
+        }
+      })
+      document.addEventListener('click', (e) => {
+        if (!$('acctWrap').contains(e.target)) $('acctMenu').classList.remove('open')
+      })
+      refreshAccount()
+
+
+      // ---------- Mod: Ad Blocker ----------
+      $('adToggle').checked = settings.adBlock
+      window.vortex.setAdBlock(settings.adBlock)
+      $('adToggle').onchange = () => { settings.adBlock = $('adToggle').checked; window.vortex.setAdBlock(settings.adBlock); save() }
+      window.vortex.onAdsBlocked((n) => { $('adCount').textContent = n; $('adChip').textContent = 'Ads ' + n })
+
+      // ---------- Mod: RAM Limiter ----------
+      $('ramToggle').checked = settings.ramOn
+      $('ramLimit').value = settings.ramLimit
+      $('ramLimitVal').textContent = settings.ramLimit
+      $('ramToggle').onchange = () => { settings.ramOn = $('ramToggle').checked; save() }
+      $('ramLimit').oninput = () => { settings.ramLimit = Number($('ramLimit').value); $('ramLimitVal').textContent = settings.ramLimit; save() }
+      $('freeBtn').onclick = async () => { await window.vortex.freeMemory(); $('freeBtn').textContent = 'Cache cleared'; setTimeout(() => $('freeBtn').textContent = 'Free up memory now', 2000) }
+      let lastAutoFree = 0
+      async function checkRam() {
+        const mb = await window.vortex.getMemory()
+        $('ramUse').textContent = mb
+        $('ramChip').textContent = 'RAM ' + mb + ' MB'
+        $('ramFill').style.width = Math.min(100, (mb / settings.ramLimit) * 100) + '%'
+        const over = settings.ramOn && mb > settings.ramLimit
+        $('ramChip').classList.toggle('over', over)
+        if (over && Date.now() - lastAutoFree > 30000) { lastAutoFree = Date.now(); window.vortex.freeMemory() }
+      }
+      checkRam()
+      setInterval(checkRam, 2000)
+
+      // ---------- Mod: Sidebar (favorites and notes) ----------
+      function setSidebar(on) { settings.sidebar = on; $('sidebar').classList.toggle('open', on); $('sideToggle').checked = on; save() }
+      setSidebar(settings.sidebar)
+      $('sideBtn').onclick = () => setSidebar(!settings.sidebar)
+      $('sideToggle').onchange = () => setSidebar($('sideToggle').checked)
+      function drawLinks() {
+        $('links').innerHTML = ''
+        favs.forEach((site) => {
+          const a = document.createElement('a')
+          a.textContent = site.replace(/^https?:\/\/(www\.)?/, '')
+          a.onclick = () => go(site)
+          a.oncontextmenu = (e) => { e.preventDefault(); favs = favs.filter(f => f !== site); saveFavs(); drawLinks(); refreshHome() }
+          $('links').appendChild(a)
+        })
+        refreshHome()
+      }
+      $('notes').value = localStorage.getItem('vortex-notes') || ''
+      $('notes').oninput = () => localStorage.setItem('vortex-notes', $('notes').value)
+
+      // ---------- Mod: Themes, colors, wallpapers ----------
+      PRESETS.forEach(p => {
+        const b = document.createElement('button')
+        b.textContent = p.name
+        b.style.borderLeft = '4px solid ' + p.accent
+        b.onclick = () => { settings.accent = p.accent; settings.wallpaper = p.wallpaper; save(); applyLook() }
+        $('presets').appendChild(b)
+      })
+      COLORS.forEach(c => {
+        const s = document.createElement('div')
+        s.className = 'swatch'; s.style.background = c; s.dataset.c = c
+        s.onclick = () => { settings.accent = c; save(); applyLook() }
+        $('swatches').appendChild(s)
+      })
+      function drawWallpaperList() {
+        const sel = $('wallSel')
+        sel.innerHTML = ''
+        const add = (value, label) => { const o = document.createElement('option'); o.value = value; o.textContent = label; sel.appendChild(o) }
+        Object.entries(WALLPAPERS).forEach(([k, w]) => add(k, w.name))
+        aiMods.forEach(m => add('ai:' + m.id, 'AI: ' + m.name))
+        add('custom', 'Custom image')
+        sel.value = settings.wallpaper
+        $('customWall').style.display = settings.wallpaper === 'custom' ? 'block' : 'none'
+      }
+      $('wallSel').onchange = () => { settings.wallpaper = $('wallSel').value; save(); applyLook() }
+      $('customWall').value = settings.customWall
+      $('customWall').onchange = () => { settings.customWall = $('customWall').value.trim(); save(); applyLook() }
+
+      // ---------- Mod: Keyboard sounds ----------
+      $('soundSel').value = settings.sound
+      $('volume').value = settings.volume
+      $('soundSel').onchange = () => { settings.sound = $('soundSel').value; save(); playKey() }
+      $('volume').oninput = () => { settings.volume = Number($('volume').value); save() }
+      let audioCtx
+      function playKey() {
+        if (settings.sound === 'off' || settings.volume === 0) return
+        audioCtx = audioCtx || new AudioContext()
+        const t = audioCtx.currentTime
+        const vol = settings.volume / 100
+        const gain = audioCtx.createGain()
+        gain.connect(audioCtx.destination)
+        if (settings.sound === 'bubble') {
+          const osc = audioCtx.createOscillator()
+          osc.type = 'sine'
+          osc.frequency.setValueAtTime(500 + Math.random() * 200, t)
+          osc.frequency.exponentialRampToValueAtTime(1100, t + 0.05)
+          gain.gain.setValueAtTime(0.3 * vol, t)
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08)
+          osc.connect(gain); osc.start(t); osc.stop(t + 0.09)
+        } else {
+          const typewriter = settings.sound === 'typewriter'
+          const len = typewriter ? 0.05 : 0.03
+          const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * len), audioCtx.sampleRate)
+          const data = buf.getChannelData(0)
+          for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, typewriter ? 2 : 4)
+          const src = audioCtx.createBufferSource()
+          src.buffer = buf
+          const filter = audioCtx.createBiquadFilter()
+          filter.type = 'bandpass'
+          filter.frequency.value = (typewriter ? 2500 : 1800) + Math.random() * 400
+          gain.gain.value = 0.7 * vol
+          src.connect(filter); filter.connect(gain); src.start(t)
+        }
+      }
+      window.vortex.onKeyPress((key) => { if (key.length === 1 || key === 'Backspace' || key === 'Enter') playKey() })
+
+      // ---------- Mod: Effects ----------
+      $('glowToggle').checked = settings.glow
+      $('scanToggle').checked = settings.scanlines
+      $('glowToggle').onchange = () => { settings.glow = $('glowToggle').checked; save(); applyLook() }
+      $('scanToggle').onchange = () => { settings.scanlines = $('scanToggle').checked; save(); applyLook() }
+
+      // ---------- AI mods list ----------
+      function drawAiMods() {
+        const box = $('aiModList')
+        box.innerHTML = ''
+        if (!aiMods.length) { box.innerHTML = '<p class="hint">None yet.</p>'; return }
+        aiMods.forEach(m => {
+          const row = document.createElement('div'); row.className = 'modrow'
+          const dot = document.createElement('div'); dot.className = 'dot'; dot.style.background = m.accent
+          const name = document.createElement('span'); name.textContent = m.name
+          const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = m.on
+          cb.onchange = () => {
+            m.on = cb.checked
+            if (m.on) { settings.accent = m.accent; settings.wallpaper = 'ai:' + m.id; save() }
+            saveMods(); applyLook()
+          }
+          const del = document.createElement('button'); del.textContent = '\u2715'; del.title = 'Delete this mod'
+          del.onclick = () => {
+            aiMods = aiMods.filter(x => x !== m)
+            if (settings.wallpaper === 'ai:' + m.id) { settings.wallpaper = 'neon'; save() }
+            saveMods(); applyLook()
+          }
+          row.append(dot, name, cb, del)
+          box.appendChild(row)
+        })
+      }
+
+      // ---------- Vortex AI ----------
+      let aiMode = 'chat'
+      const chatHistory = []
+      $('tabChat').onclick = () => { aiMode = 'chat'; $('tabChat').classList.add('on'); $('tabMod').classList.remove('on'); $('aiInput').placeholder = 'Ask me anything' }
+      $('tabMod').onclick = () => { aiMode = 'mod'; $('tabMod').classList.add('on'); $('tabChat').classList.remove('on'); $('aiInput').placeholder = 'Describe a mod, like "dark ocean theme with glowing buttons"' }
+      function addMsg(role, text) {
+        const d = document.createElement('div')
+        d.className = 'msg ' + role
+        d.textContent = text
+        $('aiMsgs').appendChild(d)
+        $('aiMsgs').scrollTop = $('aiMsgs').scrollHeight
+        return d
+      }
+      addMsg('bot', 'Hey, I\'m Vortex AI. Ask me anything, or switch to "Make a mod" and describe a look you want.')
+
+      $('apiKey').value = localStorage.getItem('vortex-ai-key') || ''
+      $('apiUrl').value = localStorage.getItem('vortex-ai-url') || ''
+      $('apiModel').value = localStorage.getItem('vortex-ai-model') || ''
+      $('saveKey').onclick = () => {
+        localStorage.setItem('vortex-ai-key', $('apiKey').value.trim())
+        localStorage.setItem('vortex-ai-url', $('apiUrl').value.trim())
+        localStorage.setItem('vortex-ai-model', $('apiModel').value.trim())
+        $('saveKey').textContent = 'Saved'; setTimeout(() => $('saveKey').textContent = 'Save', 1500)
+      }
+      const askAI = (messages) => window.vortex.aiChat({
+        messages,
+        apiKey: localStorage.getItem('vortex-ai-key') || '',
+        apiUrl: localStorage.getItem('vortex-ai-url') || '',
+        model: localStorage.getItem('vortex-ai-model') || ''
+      })
+
+      const MOD_PROMPT = 'You are the mod generator for Vortex, a web browser styled like Opera GX. Reply with ONLY a JSON object, no markdown, with these keys: ' +
+        '"name" (2 to 4 words), "accent" (a hex color like #00e5ff), "wallpaper" (one CSS background value made only of gradients and colors, no url()), ' +
+        '"css" (CSS rules to restyle the browser; you may target body, #bar, #bar button, .chip, aside, h2, h3, #url, .tile, .clock, .logo, #q). ' +
+        'Keep css under 1200 characters. Never include JavaScript, url(), or @import.'
+
+      function cleanCss(s) {
+        return String(s || '').replace(/url\s*\(/gi, '').replace(/@import/gi, '').replace(/javascript|expression/gi, '').replace(/</g, '').slice(0, 2000)
+      }
+      function mockMod(desc) {
+        const d = desc.toLowerCase()
+        const map = [[/ocean|blue|ice|water|sky/, '#00b4ff'], [/green|forest|matrix|toxic|nature/, '#39ff14'], [/purple|galaxy|violet|haze/, '#b026ff'],
+                     [/fire|lava|orange|ember|sunset/, '#ff6a00'], [/pink|candy|sakura/, '#ff4fd8'], [/gold|yellow|sun/, '#ffd000']]
+        const hit = map.find(([re]) => re.test(d))
+        const accent = hit ? hit[1] : '#fa1e4e'
+        return {
+          name: desc.split(/\s+/).slice(0, 3).join(' ') || 'My Mod',
+          accent,
+          wallpaper: 'radial-gradient(circle at 30% 20%, ' + accent + '55, #0a0a0f 70%)',
+          css: '#bar { background: linear-gradient(90deg, #0a0a0f, ' + accent + '33); } #bar button:hover { box-shadow: 0 0 10px ' + accent + '; }'
+        }
+      }
+
+      $('aiInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('aiForm').requestSubmit() } })
+      $('aiForm').addEventListener('submit', async (e) => {
+        e.preventDefault()
+        const text = $('aiInput').value.trim()
+        if (!text) return
+        $('aiInput').value = ''
+        addMsg('user', text)
+        const thinking = addMsg('bot', '...')
+
+        if (aiMode === 'chat') {
+          chatHistory.push({ role: 'user', content: text })
+          const res = await askAI([{ role: 'system', content: 'You are Vortex AI, a friendly assistant built into the Vortex web browser. Keep answers short and clear.' }, ...chatHistory.slice(-10)])
+          if (res.ok) { thinking.textContent = res.text; chatHistory.push({ role: 'assistant', content: res.text }) }
+          else thinking.textContent = 'I\'m offline right now (' + res.error + '). Check your internet, try again in a moment, or add your own API key below.'
+        } else {
+          const res = await askAI([{ role: 'system', content: MOD_PROMPT }, { role: 'user', content: text }])
+          let mod = null
+          let offline = false
+          if (res.ok) {
+            try {
+              const raw = JSON.parse(res.text.match(/\{[\s\S]*\}/)[0])
+              mod = {
+                name: String(raw.name || 'AI Mod').slice(0, 30),
+                accent: /^#[0-9a-f]{3,8}$/i.test(raw.accent) ? raw.accent : '#fa1e4e',
+                wallpaper: cleanCss(raw.wallpaper) || '#121212',
+                css: cleanCss(raw.css)
+              }
+            } catch { mod = null }
+          }
+          if (!mod) { mod = mockMod(text); offline = true }
+          mod.id = Date.now().toString(36)
+          mod.on = true
+          aiMods.forEach(m => { m.on = false })
+          aiMods.push(mod)
+          settings.accent = mod.accent
+          settings.wallpaper = 'ai:' + mod.id
+          save(); saveMods(); applyLook()
+          thinking.textContent = (offline ? 'The AI service didn\'t answer, so I made a simpler version offline. ' : '') +
+            'Made the mod "' + mod.name + '" and turned it on. You can switch it off or delete it under MODS.'
+        }
+      })
+
+      applyLook()
+    </script>
+  </body>
+</html>

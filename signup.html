@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Vortex Account</title>
+    <style>
+      :root { --accent: #fa1e4e; }
+      html, body { margin: 0; height: 100%; background: #121212; color: #eee; font-family: -apple-system, sans-serif; }
+      body { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }
+      .logo { font-size: 22px; font-weight: 900; letter-spacing: 8px; color: var(--accent); margin-bottom: 6px; }
+      h1 { margin: 0 0 16px; font-size: 16px; font-weight: 600; color: #ccc; }
+      form { width: min(360px, 100%); display: flex; flex-direction: column; gap: 10px; background: #18181c; border: 1px solid #2a2a30; border-radius: 12px; padding: 20px; box-sizing: border-box; }
+      .tabs { display: flex; gap: 6px; }
+      .tabs button { flex: 1; }
+      .tabs button.on { background: var(--accent); font-weight: 700; }
+      button { padding: 8px 12px; border: none; border-radius: 6px; background: #2c2c33; color: #fff; font-size: 13px; cursor: pointer; }
+      button:hover { background: #3a3a44; }
+      button.accent { background: var(--accent); font-weight: 700; }
+      label { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #aaa; }
+      input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 6px; border: 1px solid #333; background: #0d0d10; color: #fff; font-size: 14px; font-family: inherit; }
+      input.invalid { border-color: #ff5a6a; }
+      .err { min-height: 16px; margin: 2px 0 0; font-size: 12px; color: #ff7a86; }
+      #formError { text-align: center; }
+      #success { display: none; color: #7dff9a; font-size: 14px; text-align: center; margin-top: 12px; }
+      .hint { margin: 12px 0 0; font-size: 11px; color: #777; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div class="logo">VORTEX</div>
+    <h1>Account</h1>
+    <form id="form" novalidate>
+      <div class="tabs">
+        <button type="button" id="tabSignup" class="on">Sign up</button>
+        <button type="button" id="tabLogin">Log in</button>
+      </div>
+      <div>
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email" required>
+        <p class="err" id="emailErr"></p>
+      </div>
+      <div>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="new-password" required>
+        <p class="err" id="passwordErr"></p>
+      </div>
+      <div id="confirmRow">
+        <label for="confirm">Confirm password</label>
+        <input id="confirm" type="password" autocomplete="new-password" required>
+        <p class="err" id="confirmErr"></p>
+      </div>
+      <button type="submit" id="submit" class="accent">Create account</button>
+      <p class="err" id="formError"></p>
+    </form>
+    <p id="success">You're signed in. You can close this window.</p>
+    <p class="hint">Accounts stay on this Mac. Passwords are stored as a hash, never as plain text.</p>
+    <script>
+      const params = new URLSearchParams(location.search)
+      if (params.get('accent') && /^#[0-9a-f]{3,8}$/i.test(params.get('accent'))) {
+        document.documentElement.style.setProperty('--accent', params.get('accent'))
+      } else {
+        try {
+          const s = JSON.parse(localStorage.getItem('vortex-settings') || '{}')
+          if (s.accent) document.documentElement.style.setProperty('--accent', s.accent)
+        } catch {}
+      }
+
+      function parentInvoke(method, payload) {
+        return new Promise((resolve, reject) => {
+          if (!window.parent || window.parent === window) return reject(new Error('no parent'))
+          const id = Date.now().toString(36) + Math.random().toString(36).slice(2)
+          function onMsg(e) {
+            if (!e.data || e.data.type !== 'vortex-auth-result' || e.data.id !== id) return
+            window.removeEventListener('message', onMsg)
+            resolve(e.data.result)
+          }
+          window.addEventListener('message', onMsg)
+          window.parent.postMessage({ type: 'vortex-auth-call', id, method, payload }, '*')
+          setTimeout(() => { window.removeEventListener('message', onMsg); reject(new Error('timeout')) }, 8000)
+        })
+      }
+      function authApi() {
+        if (window.vortex && window.vortex.auth) return window.vortex.auth
+        try {
+          if (window.parent && window.parent !== window && window.parent.vortex && window.parent.vortex.auth) {
+            return window.parent.vortex.auth
+          }
+        } catch {}
+        if (window.parent && window.parent !== window) {
+          return {
+            signup: (email, password, confirm) => parentInvoke('signup', { email, password, confirm }),
+            login: (email, password) => parentInvoke('login', { email, password }),
+            logout: () => parentInvoke('logout', {}),
+            current: () => parentInvoke('current', {})
+          }
+        }
+        return null
+      }
+
+      function validateSignup(email, password, confirm) {
+        email = String(email || '').trim().toLowerCase()
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, field: 'email', error: 'Enter a valid email address.' }
+        if (typeof password !== 'string' || password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+          return { ok: false, field: 'password', error: 'Password must be at least 8 characters and include a letter and a number.' }
+        }
+        if (confirm !== undefined && password !== confirm) return { ok: false, field: 'confirm', error: 'Passwords do not match.' }
+        return { ok: true, email }
+      }
+
+      let mode = 'signup'
+      const $ = (id) => document.getElementById(id)
+      function setMode(next) {
+        mode = next
+        $('tabSignup').classList.toggle('on', mode === 'signup')
+        $('tabLogin').classList.toggle('on', mode === 'login')
+        $('confirmRow').style.display = mode === 'signup' ? 'block' : 'none'
+        $('submit').textContent = mode === 'signup' ? 'Create account' : 'Log in'
+        $('password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password'
+        clearErrors()
+      }
+      $('tabSignup').onclick = () => setMode('signup')
+      $('tabLogin').onclick = () => setMode('login')
+
+      function clearErrors() {
+        ;['emailErr', 'passwordErr', 'confirmErr', 'formError'].forEach(id => { $(id).textContent = '' })
+        ;['email', 'password', 'confirm'].forEach(id => $(id).classList.remove('invalid'))
+      }
+      function showError(field, message) {
+        const map = { email: 'emailErr', password: 'passwordErr', confirm: 'confirmErr' }
+        const id = map[field] || 'formError'
+        $(id).textContent = message
+        if (field && $(field)) $(field).classList.add('invalid')
+      }
+      function notifyParent() {
+        try { if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'vortex-auth', action: 'ok' }, '*') } catch {}
+      }
+
+      $('form').addEventListener('submit', async (e) => {
+        e.preventDefault()
+        clearErrors()
+        const email = $('email').value
+        const password = $('password').value
+        const confirm = $('confirm').value
+        if (mode === 'signup') {
+          const local = validateSignup(email, password, confirm)
+          if (!local.ok) { showError(local.field || '', local.error); return }
+        } else {
+          const em = String(email || '').trim()
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { showError('email', 'Enter a valid email address.'); return }
+          if (!password) { showError('password', 'Enter your password.'); return }
+        }
+        const api = authApi()
+        if (!api) {
+          showError('', 'Account features are unavailable in this window.')
+          return
+        }
+        const res = mode === 'signup' ? await api.signup(email, password, confirm) : await api.login(email, password)
+        if (!res || !res.ok) {
+          const err = (res && res.error) || 'Something went wrong. Try again.'
+          if (/email already exists|valid email/i.test(err)) showError('email', err)
+          else if (/do not match/i.test(err)) showError('confirm', err)
+          else if (/letter and a number|at least 8/i.test(err)) showError('password', err)
+          else if (/incorrect password/i.test(err)) showError('password', err)
+          else if (/no account found/i.test(err)) showError('email', err)
+          else showError('', err)
+          return
+        }
+        $('form').style.display = 'none'
+        $('success').style.display = 'block'
+        $('success').textContent = 'You\'re signed in as ' + res.user.email + '.'
+        notifyParent()
+      })
+    </script>
+  </body>
+</html>

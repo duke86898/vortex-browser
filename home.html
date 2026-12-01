@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Vortex</title>
+    <style>
+      :root { --accent: #fa1e4e; }
+      html, body { margin: 0; min-height: 100%; }
+      body { font-family: -apple-system, sans-serif; color: #fff; background: #121212; background-attachment: fixed;
+             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: 100vh; }
+      .clock { font-size: 64px; font-weight: 200; letter-spacing: 4px; text-shadow: 0 2px 12px rgba(0,0,0,0.6); }
+      .logo { font-size: 28px; font-weight: 900; letter-spacing: 10px; color: var(--accent); }
+      body.glow .logo { text-shadow: 0 0 18px var(--accent); }
+      #search { display: flex; gap: 8px; width: min(620px, 80%); }
+      #q { flex: 1; padding: 14px 16px; font-size: 16px; border-radius: 10px; border: 2px solid var(--accent); background: rgba(10,10,14,0.75); color: #fff; outline: none; }
+      #search button { padding: 0 20px; border: none; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; }
+      #favs { display: grid; grid-template-columns: repeat(auto-fill, 110px); gap: 14px; width: min(760px, 90%); justify-content: center; }
+      .tile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px; border-radius: 12px; background: rgba(20,20,26,0.75);
+              border: 1px solid rgba(255,255,255,0.08); cursor: pointer; font-size: 12px; transition: transform 0.15s, border-color 0.15s; overflow: hidden; }
+      .tile:hover { transform: translateY(-3px); border-color: var(--accent); }
+      body.glow .tile:hover { box-shadow: 0 0 14px var(--accent); }
+      .tile img { width: 32px; height: 32px; }
+      .hint { font-size: 12px; opacity: 0.6; }
+    </style>
+    <style id="mods"></style>
+  </head>
+  <body>
+    <div class="clock" id="clock"></div>
+    <div class="logo">VORTEX</div>
+    <form id="search"><input id="q" placeholder="Search or type a website" autofocus><button type="submit">Go</button></form>
+    <div id="favs"></div>
+    <div class="hint">Save favorites with the &#9733; button in the toolbar.</div>
+    <script>
+      function tick() { document.getElementById('clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }
+      tick(); setInterval(tick, 10000)
+      function toUrl(t) {
+        t = t.trim()
+        if (/^https?:\/\//.test(t)) return t
+        if (t.includes('.') && !t.includes(' ')) return 'https://' + t
+        return 'https://www.google.com/search?q=' + encodeURIComponent(t)
+      }
+      document.getElementById('search').addEventListener('submit', (e) => {
+        e.preventDefault()
+        const t = document.getElementById('q').value
+        if (t.trim()) location.href = toUrl(t)
+      })
+      // Vortex sends its look and favorites here
+      window.applyVortex = (s) => {
+        document.documentElement.style.setProperty('--accent', s.accent)
+        document.body.style.background = s.wallpaper
+        document.body.style.backgroundAttachment = 'fixed'
+        document.body.classList.toggle('glow', !!s.glow)
+        document.getElementById('mods').textContent = s.css || ''
+        const box = document.getElementById('favs')
+        box.innerHTML = ''
+        s.favs.forEach((f) => {
+          const url = toUrl(f)
+          let host = f
+          try { host = new URL(url).hostname.replace(/^www\./, '') } catch {}
+          const tile = document.createElement('div')
+          tile.className = 'tile'
+          const img = document.createElement('img')
+          img.src = 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(host)
+          const label = document.createElement('span')
+          label.textContent = host
+          tile.append(img, label)
+          tile.onclick = () => { location.href = url }
+          box.appendChild(tile)
+        })
+      }
+    </script>
+  </body>
+</html>

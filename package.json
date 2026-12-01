@@ -1,0 +1,49 @@
+{
+  "name": "vortex",
+  "version": "1.0.0",
+  "description": "A customizable Electron browser with mods, themes, an AI panel, bookmarks, and local sign-up",
+  "main": "main.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "electron .",
+    "dist": "electron-builder --mac"
+  },
+  "keywords": [],
+  "author": "Tyler Blaine",
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "Vortex",
+  "build": {
+    "appId": "com.judsonlumber.vortex",
+    "productName": "Vortex",
+    "files": [
+      "main.js",
+      "preload.js",
+      "*.html",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "identity": null
+    },
+    "publish": null
+  }
+}
