@@ -2,6 +2,32 @@
 
 Vortex is a customizable desktop browser built with Electron. It includes a Mods panel for themes and extras, an AI chat panel, bookmarks, and a local sign-up system.
 
+## Use it on iPhone
+
+You do not need the App Store, and you do not need an Apple developer account.
+
+Open this link in Safari on your iPhone:
+
+https://duke86898.github.io/vortex-browser/
+
+Then add Vortex to your Home Screen:
+
+1. Tap the Share button (the square with the arrow).
+2. Scroll down and tap **Add to Home Screen**.
+3. Tap **Add**.
+
+Vortex opens from that icon, full screen. You get the start page, search, themes, favorites, bookmarks, history, and the helper. When you open a website, it opens in Safari. An iPhone web page is not allowed to show most other sites inside itself, so Vortex does not pretend to.
+
+Private mode does not save that search in Vortex, and the helper cannot see it. Safari may still keep the page in Safari’s own history. If you paste an AI key into the helper, it stays in that browser on your phone. It is not saved in this GitHub project.
+
+The first time, the person who owns this GitHub repo turns on Pages (once):
+
+1. Open this repository on GitHub.
+2. Go to **Settings**, then **Pages**.
+3. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+
+After that, every update on `main` publishes the page. The link above is the address.
+
 ## Features
 
 - GX-style mods and themes

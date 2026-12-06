@@ -1,0 +1,19 @@
+{
+  "name": "vortex-web",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Installable Vortex web app for iPhone, published on GitHub Pages",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "preview": "vite preview --host 127.0.0.1 --port 4173"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "typescript": "5.8.3",
+    "vite": "6.3.5",
+    "vitest": "3.2.4"
+  }
+}
